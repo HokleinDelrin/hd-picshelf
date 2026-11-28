@@ -1,0 +1,10 @@
+﻿__pycache__/
+*.pyc
+build/
+dist/
+*.spec
+e2e_result.json
+.pytest_cache/
+smoke*.py
+probe*.py
+thumbs/

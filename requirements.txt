@@ -1,0 +1,3 @@
+﻿# 图片架 PicShelf
+pywebview>=5.0
+Pillow>=10.0

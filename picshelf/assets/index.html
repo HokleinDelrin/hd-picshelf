@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>图片架</title>
+<style>
+  :root{
+    --bg:#15171c; --panel:#1c1f26; --panel2:#22262f; --line:#2c313b;
+    --fg:#e6e8ec; --dim:#98a0ae; --accent:#4a9eff; --warn:#f0a020; --danger:#e05a5a;
+    --cell:172px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden}
+  body{background:var(--bg);color:var(--fg);
+       font:13px/1.5 "Microsoft YaHei UI","Segoe UI",system-ui,sans-serif;}
+  button{font:inherit;color:var(--fg);background:var(--panel2);border:1px solid var(--line);
+         border-radius:6px;padding:5px 10px;cursor:pointer}
+  button:hover{background:#2b3140;border-color:#3a4150}
+  button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.ghost{background:transparent}
+
+  #top{height:52px;display:flex;align-items:center;gap:10px;padding:0 14px;
+       background:var(--panel);border-bottom:1px solid var(--line);flex:0 0 auto}
+  #top .brand{font-size:15px;font-weight:600;letter-spacing:1px}
+  #top .stat{color:var(--dim);font-size:12px;margin-left:4px}
+  #top .spacer{flex:1}
+  #search{width:180px;background:var(--panel2);border:1px solid var(--line);color:var(--fg);
+          border-radius:6px;padding:5px 9px;font:inherit}
+  #search:focus{outline:none;border-color:var(--accent)}
+
+  #wrap{display:flex;height:calc(100% - 52px)}
+  #side{width:266px;flex:0 0 266px;background:var(--panel);border-right:1px solid var(--line);
+        overflow:auto;padding:8px 6px 24px}
+  #side h3{margin:12px 8px 6px;font-size:12px;color:var(--dim);font-weight:500;letter-spacing:.5px}
+
+  .tree-item{padding:4px 8px;border-radius:5px;cursor:pointer;white-space:nowrap;
+             overflow:hidden;text-overflow:ellipsis;display:flex;gap:5px;align-items:baseline}
+  .tree-item:hover{background:var(--panel2)}
+  .tree-item.active{background:#2a3b55;color:#fff}
+  .tree-item .cnt{color:var(--dim);font-size:11px;flex:0 0 auto}
+  .tree-item.active .cnt{color:#b9d4ff}
+  .children{display:none}
+  .children.open{display:block}
+  .caret{display:inline-block;width:11px;color:var(--dim);flex:0 0 11px;text-align:center}
+  .caret.hidden{visibility:hidden}
+
+  .month{display:flex;flex-wrap:wrap;justify-content:space-between;padding:3px 8px;
+         border-radius:5px;cursor:pointer;white-space:nowrap}
+  .month > span{flex:0 0 auto}
+  .month:hover{background:var(--panel2)}
+  .month.active{background:#2a3b55}
+  .month .bar{flex:0 0 100%;height:3px;background:var(--accent);border-radius:2px;
+              margin-top:2px;opacity:.55}
+
+  #content{flex:1;display:flex;flex-direction:column;min-width:0}
+  #crumb{height:36px;display:flex;align-items:center;gap:8px;padding:0 14px;
+         border-bottom:1px solid var(--line);color:var(--dim);font-size:12px;flex:0 0 auto;
+         overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  #grid{flex:1;overflow:auto;padding:12px 14px}
+  #toolbar{display:flex;gap:6px;flex:0 0 auto}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--cell),1fr));gap:10px}
+  .cell{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;
+        cursor:pointer;position:relative;transition:border-color .12s,transform .12s}
+  .cell:hover{border-color:#4a5568;transform:translateY(-1px)}
+  .cell.active{border-color:var(--accent)}
+  .cell .thumb{width:100%;aspect-ratio:1/1;background:#0f1116;display:flex;
+               align-items:center;justify-content:center;overflow:hidden}
+  .cell .thumb img{max-width:100%;max-height:100%;display:block;object-fit:contain}
+  .cell .thumb .ph{color:#3a4150;font-size:11px}
+  .cell .meta{padding:5px 7px;font-size:11px;line-height:1.35}
+  .cell .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cell .sub{color:var(--dim);font-size:10px;display:flex;justify-content:space-between;gap:4px}
+
+  .dirs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+  .dircard{background:var(--panel2);border:1px solid var(--line);border-radius:8px;
+           padding:8px 12px;cursor:pointer;min-width:150px}
+  .dircard:hover{border-color:var(--accent)}
+  .dircard b{font-weight:500}
+  .dircard span{display:block;color:var(--dim);font-size:11px}
+
+  #preview{width:0;flex:0 0 0;background:var(--panel);border-left:1px solid var(--line);
+           overflow:auto;transition:flex-basis .15s;padding:0}
+  #preview.open{width:480px;flex:0 0 480px;padding:12px}
+  #preview .pimg{width:100%;background:#0f1116;border-radius:6px;display:flex;
+                 align-items:center;justify-content:center;min-height:120px}
+  #preview .pimg img{max-width:100%;max-height:52vh;display:block}
+  #preview .ptitle{font-weight:600;margin:10px 0 4px;word-break:break-all}
+  #preview table{width:100%;border-collapse:collapse;font-size:12px}
+  #preview td{padding:3px 4px;border-bottom:1px solid #23262e;vertical-align:top}
+  #preview td:first-child{color:var(--dim);width:88px;white-space:nowrap}
+  #preview .ppath{color:var(--dim);font-size:11px;word-break:break-all;margin-top:8px}
+
+  #groups{position:fixed;inset:0;background:rgba(8,9,12,.72);display:none;
+          align-items:center;justify-content:center;z-index:50}
+  #groups.open{display:flex}
+  #groups .box{width:min(1080px,94vw);height:min(760px,90vh);background:var(--panel);
+               border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column}
+  #groups header{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;gap:10px;
+                 align-items:center;flex-wrap:wrap}
+  #groups header .spacer{flex:1}
+  #groups .body{flex:1;overflow:auto;padding:12px 16px}
+  #groups footer{padding:10px 16px;border-top:1px solid var(--line);display:flex;
+                 gap:10px;align-items:center}
+  .grp{border:1px solid var(--line);border-radius:9px;margin-bottom:12px;background:var(--panel2)}
+  .grp .h{padding:8px 12px;display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line);font-size:12px}
+  .grp .tag{padding:1px 7px;border-radius:4px;font-size:11px;background:#3a4560}
+  .grp .tag.burst{background:#4a3c22;color:#f0c070}
+  .grp .tag.sim{background:#243d33;color:#79d0a6}
+  .grp .items{display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px}
+  .gi{width:112px;font-size:11px;text-align:center;color:var(--dim);position:relative}
+  .gi img{width:112px;height:112px;object-fit:cover;border-radius:5px;background:#0f1116;display:block;cursor:pointer}
+  .gi .keep{position:absolute;top:4px;left:4px;background:#2f7d4f;color:#fff;font-size:10px;
+            padding:0 5px;border-radius:3px}
+  .gi .chk{position:absolute;top:4px;right:4px;width:17px;height:17px;cursor:pointer}
+  .gi .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .empty{color:var(--dim);padding:40px;text-align:center}
+  #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#26303f;
+         border:1px solid var(--line);border-radius:8px;padding:9px 16px;opacity:0;
+         transition:opacity .2s;pointer-events:none;z-index:99;max-width:70vw}
+  #toast.show{opacity:1}
+  .spin{display:inline-block;width:12px;height:12px;border:2px solid var(--line);
+        border-top-color:var(--accent);border-radius:50%;animation:sp .7s linear infinite;
+        vertical-align:-2px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+
+  /* ---------- 备份到 Telegram ---------- */
+  .cell .sel{position:absolute;top:6px;left:6px;width:16px;height:16px;z-index:2;
+             cursor:pointer;accent-color:var(--accent)}
+  .cell.picked{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+  #backup{position:fixed;inset:0;background:rgba(8,9,12,.72);display:none;
+          align-items:center;justify-content:center;z-index:60}
+  #backup.open{display:flex}
+  #backup .box{width:min(880px,94vw);height:min(700px,90vh);background:var(--panel);
+               border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column}
+  #backup header{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;gap:10px;
+                 align-items:center;flex-wrap:wrap}
+  #backup header .spacer{flex:1}
+  #backup .body{flex:1;overflow:auto;padding:12px 16px}
+  #backup footer{padding:10px 16px;border-top:1px solid var(--line);display:flex;
+                 gap:10px;align-items:center}
+  .bkrow{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+  .bkrow label{display:flex;gap:5px;align-items:center}
+  .bkrow input[type=text],.bkrow input:not([type]){background:var(--panel2);border:1px solid var(--line);
+        color:var(--fg);border-radius:6px;padding:4px 8px;font:inherit;width:230px}
+  .bkrow input[type=number]{background:var(--panel2);border:1px solid var(--line);color:var(--fg);
+        border-radius:6px;padding:4px 8px;font:inherit}
+  #bkDirs{display:flex;gap:10px;flex-wrap:wrap}
+  #bkDirs label{background:var(--panel2);border:1px solid var(--line);border-radius:6px;
+                padding:3px 8px;font-size:12px}
+  .bkbar{height:8px;background:var(--panel2);border:1px solid var(--line);border-radius:5px;
+         overflow:hidden;margin:12px 0 6px}
+  #bkFill{height:100%;width:0;background:var(--accent);transition:width .2s}
+  .bkstat{color:var(--dim);font-size:12px;margin-bottom:8px}
+  #bkLog{background:#0f1116;border:1px solid var(--line);border-radius:8px;padding:8px 10px;
+         font:11px/1.45 "Cascadia Mono",Consolas,monospace;color:#a8b2c0;height:190px;
+         overflow:auto;white-space:pre-wrap;word-break:break-all;margin:0}
+  #bkResult{margin-top:10px;font-size:12px}
+  #bkResult .ok{color:#79d0a6}
+  #bkResult .bad{color:var(--danger)}
+  #bkResult code{background:#0f1116;border:1px solid var(--line);border-radius:4px;
+                 padding:1px 5px;word-break:break-all}
+</style>
+</head>
+<body>
+<div id="top">
+  <span class="brand">图片架</span>
+  <span class="stat" id="stat">正在读取…</span>
+  <span class="spacer"></span>
+  <input id="search" placeholder="在当前目录里筛文件名">
+  <button id="btnSort">名称</button>
+  <button id="btnGroups">找重复 / 找连拍</button>
+  <button id="btnBackup">备份</button>
+  <button id="btnRefresh" class="ghost" title="重扫目录">重扫</button>
+</div>
+
+<div id="wrap">
+  <aside id="side">
+    <h3>文件夹</h3>
+    <div id="tree"></div>
+    <h3>按年月</h3>
+    <div id="months"></div>
+  </aside>
+
+  <section id="content">
+    <div id="crumb">—</div>
+    <div id="grid"><div class="empty">正在扫描…</div></div>
+  </section>
+
+  <aside id="preview"></aside>
+</div>
+
+<div id="groups">
+  <div class="box">
+    <header>
+      <b>分组建议</b>
+      <span id="grpStat" class="stat"></span>
+      <span class="spacer"></span>
+      <button id="grpSelAll" class="ghost">全选建议删除</button>
+      <button id="grpSelNone" class="ghost">全不选</button>
+      <button id="grpWrite">生成待删清单.txt</button>
+      <button id="grpClose" class="ghost">关闭</button>
+    </header>
+    <div class="body" id="grpBody"><div class="empty">点「找重复 / 找连拍」开始分析。</div></div>
+    <footer>
+      <span id="grpFoot" class="stat">本工具不会删除任何文件，只生成清单文本。</span>
+    </footer>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<div id="backup">
+  <div class="box">
+    <header>
+      <b>备份到 Telegram</b>
+      <span id="bkCfg" class="stat">检查配置…</span>
+      <span class="spacer"></span>
+      <button id="bkProbe" class="ghost">探活</button>
+      <button id="bkClose" class="ghost">关闭</button>
+    </header>
+    <div class="body">
+      <div class="bkrow">
+        <label><input type="checkbox" id="bkCur" checked> 当前目录
+          <span id="bkCurName" style="color:var(--dim)"></span></label>
+        <label><input type="checkbox" id="bkPick"> 网格里勾选的
+          <span id="bkPickN">0</span> 张</label>
+      </div>
+      <div class="bkrow"><span style="color:var(--dim)">子文件夹：</span>
+        <div id="bkDirs"></div></div>
+      <div class="bkrow">
+        <label>包名 <input id="bkName" placeholder="留空＝picshelf-日期-时间"></label>
+        <label>分卷上限 <input id="bkVol" type="number" min="1" value="1900"
+          style="width:92px"> MB</label>
+        <label><input type="checkbox" id="bkUpload" checked> 打包后自动上传</label>
+      </div>
+      <div class="bkrow">
+        <button id="bkStart">开始备份</button>
+        <button id="bkCancel" class="ghost" disabled>取消</button>
+        <span id="bkHint" class="stat"></span>
+      </div>
+      <div class="bkbar"><div id="bkFill"></div></div>
+      <div class="bkstat" id="bkStat">空闲</div>
+      <pre id="bkLog"></pre>
+      <div id="bkResult"></div>
+    </div>
+    <footer>
+      <span class="stat">只复制/打包：不删、不移、不放回原图；「待删清单.txt」与备份互不触发。</span>
+      <span class="spacer" style="flex:1"></span>
+      <button id="bkOpen" class="ghost">打开输出目录</button>
+    </footer>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const api = () => window.pywebview.api;
+
+let state = {
+  root: "", totalImages: 0, totalSizeText: "",
+  curPath: null, curMonth: null, curItems: [], sort: "name",
+  filter: "", selected: null, report: null, treeOpen: new Set(),
+  picked: new Set(), curSubdirs: [], bkTimer: 0
+};
+
+function toast(msg, ms=2600){
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._t); t._t = setTimeout(()=>t.classList.remove("show"), ms);
+}
+function esc(s){ return String(s??"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+/* ---------- 启动 ---------- */
+async function boot(){
+  const r = await api().boot();
+  if(!r.ok){ $("#grid").innerHTML = `<div class="empty">读取失败：${esc(r.error||"")}</div>`; return; }
+  state.root = r.root; state.totalImages = r.totalImages; state.totalSizeText = r.totalSizeText;
+  $("#stat").textContent = `${r.totalImages} 张 · ${r.totalSizeText}`;
+  $("#top .brand").title = "根目录：" + r.root;
+  renderTree(r.tree, $("#tree"), 0, true);
+  renderMonths(r.months);
+  // 根目录常常只放着一堆子文件夹：直接进图片最多的那个，做到「打开就能看」
+  let first = r.root;
+  if (!r.tree.own && r.tree.children && r.tree.children.length) {
+    first = r.tree.children[0].path;
+    state.treeOpen.add(first);
+  }
+  activateTree(first);
+  loadDir(first);
+}
+
+function activateTree(path){
+  document.querySelectorAll(".tree-item.active,.month.active").forEach(e=>e.classList.remove("active"));
+  for(const el of document.querySelectorAll(".tree-item")){
+    if(el.dataset.path === path){ el.classList.add("active"); return; }
+  }
+}
+
+function renderTree(node, host, depth, isRoot){
+  const row = document.createElement("div");
+  row.className = "tree-item";
+  row.dataset.path = node.path;
+  const hasKids = node.children && node.children.length;
+  const open = state.treeOpen.has(node.path) || depth === 0;
+  const pad = depth * 12;
+  row.style.paddingLeft = (6 + pad) + "px";
+  row.innerHTML = `<span class="caret ${hasKids?"":"hidden"}">${open?"▾":"▸"}</span>
+    <span style="overflow:hidden;text-overflow:ellipsis">${esc(isRoot? node.path : node.name)}</span>
+    <span class="cnt">${node.total}</span>`;
+  host.appendChild(row);
+
+  const kids = document.createElement("div");
+  kids.className = "children" + (open ? " open":"");
+  host.appendChild(kids);
+  row.querySelector(".caret").onclick = (e)=>{
+    e.stopPropagation();
+    const o = kids.classList.toggle("open");
+    row.querySelector(".caret").textContent = o ? "▾" : "▸";
+    if(o) state.treeOpen.add(node.path); else state.treeOpen.delete(node.path);
+  };
+  row.onclick = ()=>{
+    document.querySelectorAll(".tree-item.active,.month.active").forEach(e=>e.classList.remove("active"));
+    row.classList.add("active");
+    loadDir(node.path);
+  };
+  if(hasKids) node.children.forEach(c => renderTree(c, kids, depth+1, false));
+}
+
+function renderMonths(months){
+  const host = $("#months"); host.innerHTML = "";
+  if(!months || !months.length){ host.innerHTML = '<div class="month"><span>（无）</span></div>'; return; }
+  const max = Math.max(...months.map(m=>m.count));
+  months.forEach(m=>{
+    const d = document.createElement("div");
+    d.className = "month"; d.dataset.month = m.month;
+    d.innerHTML = `<span>${m.month}</span><span class="cnt">${m.count}</span>
+                   <div style="position:absolute"></div>`;
+    const bar = document.createElement("div");
+    bar.className = "bar";
+    bar.style.width = Math.max(6, Math.round(96 * m.count / max)) + "%";
+    d.appendChild(bar);
+    d.onclick = ()=>{
+      document.querySelectorAll(".tree-item.active,.month.active").forEach(e=>e.classList.remove("active"));
+      d.classList.add("active");
+      loadMonth(m.month);
+    };
+    host.appendChild(d);
+  });
+}
+
+/* ---------- 目录 / 月份 ---------- */
+async function loadDir(path){
+  state.curPath = path; state.curMonth = null; state.curItems = [];
+  state.page = 0; state.gridWrap = null;
+  activateTree(path);
+  $("#crumb").textContent = path;
+  $("#grid").innerHTML = '<div class="empty"><span class="spin"></span> 读取中…</div>';
+  const r = await api().list_dir(path, 0, 500, state.sort);
+  if(!r.ok){ $("#grid").innerHTML = `<div class="empty">${esc(r.error||"读取失败")}</div>`; return; }
+  state.curItems = r.items;
+  renderGrid(r.items, r.subdirs || [], r.total);
+}
+
+/* 目录里超过 500 张时，滚到底自动续拉 */
+async function loadMore(){
+  if(state.loadingMore || state.curMonth || !state.curPath || !state.gridWrap) return;
+  const got = state.curItems.length;
+  if(got >= state.dirTotal) return;
+  state.loadingMore = true;
+  state.page += 1;
+  try{
+    const r = await api().list_dir(state.curPath, state.page, 500, state.sort);
+    if(r.ok && r.items.length){
+      state.curItems = state.curItems.concat(r.items);
+      const frag = document.createDocumentFragment();
+      r.items.forEach(it => frag.appendChild(makeCell(it)));
+      state.gridWrap.appendChild(frag);
+      hydrateThumbs(state.gridWrap);
+      $("#crumb").textContent = `${state.curPath}  ·  ${state.curItems.length}/${state.dirTotal} 张`;
+    }
+  } finally { state.loadingMore = false; }
+}
+
+async function loadMonth(month){
+  state.curMonth = month; state.curPath = null;
+  $("#crumb").textContent = "按年月：" + month;
+  $("#grid").innerHTML = '<div class="empty"><span class="spin"></span> 读取中…</div>';
+  const r = await api().list_month(month, state.sort === "name" ? "time" : state.sort);
+  if(!r.ok){ $("#grid").innerHTML = `<div class="empty">${esc(r.error||"读取失败")}</div>`; return; }
+  state.curItems = r.items;
+  renderGrid(r.items, [], r.total);
+}
+
+function renderGrid(items, subdirs, total){
+  const g = $("#grid"); g.innerHTML = "";
+  state.curSubdirs = subdirs || [];
+  if(subdirs.length){
+    const d = document.createElement("div"); d.className = "dirs";
+    subdirs.forEach(s=>{
+      const c = document.createElement("div"); c.className = "dircard";
+      c.innerHTML = `<b>${esc(s.name)}</b><span>${s.total} 张 · ${esc(s.totalSizeText)}</span>`;
+      c.onclick = ()=> loadDir(s.path);
+      d.appendChild(c);
+    });
+    g.appendChild(d);
+  }
+  let list = items;
+  if(state.filter) list = items.filter(i => i.name.toLowerCase().includes(state.filter.toLowerCase()));
+  if(!list.length && !subdirs.length){
+    g.insertAdjacentHTML("beforeend", '<div class="empty">这个目录里没有图片。</div>'); return;
+  }
+  const wrap = document.createElement("div"); wrap.className = "grid";
+  list.forEach(it => wrap.appendChild(makeCell(it)));
+  g.appendChild(wrap);
+  state.gridWrap = wrap;
+  state.dirTotal = total;
+  $("#crumb").textContent = (state.curMonth ? "按年月：" + state.curMonth : state.curPath) +
+     `  ·  ${list.length}/${total} 张`;
+  hydrateThumbs(wrap);
+}
+
+function makeCell(it){
+  const c = document.createElement("div");
+  c.className = "cell"; c.dataset.path = it.path;
+  c.innerHTML = `<div class="thumb"><span class="ph">…</span></div>
+    <div class="meta"><div class="nm" title="${esc(it.name)}">${esc(it.name)}</div>
+    <div class="sub"><span>${esc(it.sizeText)}</span><span>${esc((it.mtimeText||"").slice(0,10))}</span></div></div>`;
+  const chk = document.createElement("input");
+  chk.type = "checkbox"; chk.className = "sel"; chk.title = "勾选加入备份";
+  chk.checked = state.picked.has(it.path);
+  if(chk.checked) c.classList.add("picked");
+  chk.onclick = e => e.stopPropagation();
+  chk.onchange = ()=>{
+    if(chk.checked){ state.picked.add(it.path); c.classList.add("picked"); }
+    else { state.picked.delete(it.path); c.classList.remove("picked"); }
+    syncBackupBadge();
+  };
+  c.appendChild(chk);
+  c.onclick = ()=>{
+    document.querySelectorAll(".cell.active").forEach(e=>e.classList.remove("active"));
+    c.classList.add("active");
+    showPreview(it.path);
+  };
+  return c;
+}
+
+function syncBackupBadge(){
+  const n = state.picked.size;
+  $("#btnBackup").textContent = n ? `备份 (${n})` : "备份";
+  const el = $("#bkPickN");
+  if(el){
+    el.textContent = n;
+    $("#bkPick").disabled = n === 0;      // 没勾就没什么可选，别给假开关
+    if(n > 0) $("#bkPick").checked = true;  // 勾了图就默认打进包里
+  }
+}
+
+/* ---------- 缩略图懒加载 ---------- */
+const queue = []; let running = 0; const CONCURRENCY = 5;
+const observer = new IntersectionObserver(entries=>{
+  entries.forEach(e=>{
+    if(!e.isIntersecting) return;
+    const cell = e.target; observer.unobserve(cell);
+    queue.push(cell);
+    pump();
+  });
+}, {rootMargin:"320px"});
+
+function hydrateThumbs(wrap){
+  wrap.querySelectorAll(".cell").forEach(c => observer.observe(c));
+}
+
+async function pump(){
+  while(running < CONCURRENCY && queue.length){
+    const cell = queue.shift(); running++;
+    const path = cell.dataset.path;
+    const box = cell.querySelector(".thumb");
+    try{
+      const r = await api().thumb(path, 240);
+      if(r.ok) box.innerHTML = `<img src="${r.src}" alt="">`;
+      else box.innerHTML = `<span class="ph">无法预览</span>`;
+    }catch(e){ box.innerHTML = `<span class="ph">失败</span>`; }
+    finally{ running--; }
+  }
+}
+
+/* ---------- 大图 ---------- */
+async function showPreview(path){
+  const p = $("#preview");
+  p.classList.add("open");
+  p.innerHTML = '<div class="empty"><span class="spin"></span> 打开中…</div>';
+  const r = await api().preview(path);
+  const rows = (r.exif||[]).map(e=>`<tr><td>${esc(e.label)}</td><td>${esc(e.value)}</td></tr>`).join("");
+  p.innerHTML = `
+    <div class="pimg">${r.src ? `<img src="${r.src}" alt="">` : `<span class="ph">无预览</span>`}</div>
+    <div class="ptitle">${esc(r.name)}</div>
+    ${r.error ? `<div style="color:var(--warn);font-size:12px">${esc(r.error)}</div>`:""}
+    <table>
+      <tr><td>尺寸</td><td>${esc(r.dims||"—")}</td></tr>
+      <tr><td>文件大小</td><td>${esc(r.sizeText||"—")}</td></tr>
+      <tr><td>修改时间</td><td>${esc(r.mtimeText||"—")}</td></tr>
+      ${rows}
+    </table>
+    <div class="ppath">${esc(r.path||path)}</div>
+    <div style="margin-top:10px;display:flex;gap:6px">
+      <button id="pvFolder" class="ghost">在资源管理器打开</button>
+      <button id="pvClose" class="ghost">收起</button>
+    </div>`;
+  const bf = $("#pvFolder"); if(bf) bf.onclick = ()=> api().open_folder(path);
+  const bc = $("#pvClose"); if(bc) bc.onclick = ()=>{ p.classList.remove("open");
+      document.querySelectorAll(".cell.active").forEach(e=>e.classList.remove("active")); };
+}
+
+/* ---------- 分组建议 ---------- */
+async function openGroups(){
+  $("#groups").classList.add("open");
+  const body = $("#grpBody");
+  if(state.report){ renderReport(state.report); return; }
+  body.innerHTML = '<div class="empty"><span class="spin"></span> 正在分析全库（只比对大小/尺寸/时间，不读图片内容）…</div>';
+  await api().report_async();
+  const timer = setInterval(async ()=>{
+    const r = await api().report_poll();
+    if(r.state === "running") return;
+    clearInterval(timer);
+    if(r.state === "done"){ state.report = r.report; renderReport(r.report); }
+    else body.innerHTML = `<div class="empty">分析失败：${esc(r.error||"未知")}</div>`;
+  }, 600);
+}
+
+let picked = new Set();
+function renderReport(rep){
+  picked = new Set();
+  if(rep.totalDrop) rep.groups.forEach(g => g.drop.forEach(d => picked.add(d)));
+  $("#grpStat").textContent =
+    `重名 ${rep.dupes} 组 · 连拍 ${rep.bursts} 组 · 极相似 ${rep.similars} 组 · 建议删 ${rep.totalDrop} 个 · 省 ${rep.totalSavingText}`;
+  const host = $("#grpBody"); host.innerHTML = "";
+  if(!rep.groups.length){ host.innerHTML = '<div class="empty">没找到重复/连拍，挺干净。</div>'; return; }
+  rep.groups.forEach((g, gi)=>{
+    const el = document.createElement("div"); el.className = "grp";
+    const tagCls = g.reason === "连拍" ? "burst" : (g.reason === "极相似" ? "sim" : "");
+    const items = g.items.map((it, ii)=>{
+      const isKeep = it.path === g.keep;
+      return `<div class="gi" data-path="${esc(it.path)}">
+        ${isKeep?'<span class="keep">保留</span>':
+          `<input type="checkbox" class="chk" data-g="${gi}" data-i="${ii}" ${picked.has(it.path)?"checked":""}>`}
+        <img data-src="${esc(it.path)}" alt="">
+        <div class="n" title="${esc(it.name)}">${esc(it.name)}</div>
+        <div class="n">${esc(it.sizeText)}</div>
+      </div>`;
+    }).join("");
+    el.innerHTML = `<div class="h"><span class="tag ${tagCls}">${esc(g.reason)}</span>
+        <span>${esc(g.detail)}</span><span class="spacer" style="flex:1"></span>
+        <span style="color:var(--dim)">可省 ${esc(g.savingText)}</span></div>
+      <div class="items">${items}</div>`;
+    host.appendChild(el);
+    el.querySelectorAll("img[data-src]").forEach(img=>{
+      api().thumb(img.dataset.src, 160).then(r=>{ if(r.ok) img.src = r.src; });
+    });
+    el.querySelectorAll("img").forEach(img=>{
+      img.onclick = ()=> showPreview(img.dataset.src);
+    });
+    el.querySelectorAll(".chk").forEach(chk=>{
+      chk.onchange = ()=>{
+        const it = rep.groups[gi].items[+chk.dataset.i];
+        if(chk.checked) picked.add(it.path); else picked.delete(it.path);
+        updateFoot();
+      };
+    });
+  });
+  updateFoot();
+}
+
+function updateFoot(){
+  $("#grpFoot").textContent = `已选 ${picked.size} 条待删候选 · 不会删任何文件，只写「待删清单.txt」`;
+}
+
+async function writeList(){
+  const paths = [...picked];
+  if(!paths.length){ toast("还没勾任何一条"); return; }
+  const r = await api().write_delete_list(paths);
+  if(r.ok) toast(`已写清单：${r.path}（${r.count} 条）`, 4200);
+  else toast("写清单失败：" + (r.error||""));
+}
+
+/* ---------- 备份到 Telegram ---------- */
+let bkCfg = null;
+
+async function openBackup(){
+  $("#backup").classList.add("open");
+  $("#bkCurName").textContent = state.curMonth
+    ? "（当前按年月看，整包请改用子文件夹）"
+    : (state.curPath || state.root || "");
+  $("#bkCur").checked = !!state.curPath;
+  const n = state.picked.size;
+  $("#bkPickN").textContent = n;
+  $("#bkPick").checked = n > 0;
+  $("#bkPick").disabled = n === 0;
+  const host = $("#bkDirs"); host.innerHTML = "";
+  const subs = state.curSubdirs || [];
+  if(!subs.length){
+    host.innerHTML = '<span style="color:var(--dim)">（这个目录没有子文件夹）</span>';
+  } else {
+    subs.forEach(s=>{
+      const l = document.createElement("label");
+      l.innerHTML = `<input type="checkbox" data-path="${esc(s.path)}"> ${esc(s.name)}
+        <span style="color:var(--dim)">${s.total} 张 · ${esc(s.totalSizeText)}</span>`;
+      host.appendChild(l);
+    });
+  }
+  await refreshCfg();
+  await pollBackup(true);
+}
+
+async function refreshCfg(){
+  const c = await api().backup_info();
+  bkCfg = c;
+  if(!c || !c.ok){ $("#bkCfg").textContent = "配置读取失败"; return; }
+  $("#bkVol").value = c.volumeMB || 1900;
+  if(c.auto){
+    $("#bkCfg").innerHTML = `<span style="color:#79d0a6">● 自动可用</span>` +
+      ` · chat=${esc(c.chat)} · 分卷 ${c.volumeMB} MB`;
+  } else {
+    $("#bkCfg").innerHTML = `<span style="color:var(--warn)">● 半自动</span> · ` +
+      esc((c.reasons||[]).join("；"));
+  }
+  $("#bkHint").textContent = c.auto
+    ? "配置齐全：后台打包 + 上传，可取消"
+    : "配置不齐：打包 + 生成「双击上传.cmd」，双击它上传";
+}
+
+async function doProbe(){
+  const b = $("#bkProbe"); b.disabled = true;
+  $("#bkCfg").textContent = "探活中（握手 + session）…";
+  const r = await api().backup_probe();
+  if(!r.ok){ b.disabled = false; toast("探活起不来：" + (r.error||"")); return; }
+  const t = setInterval(async ()=>{
+    const st = await api().backup_probe_poll();
+    if(st.running) return;
+    clearInterval(t); b.disabled = false;
+    if(st.done){
+      $("#bkCfg").innerHTML = `<span style="color:#79d0a6">● 探活通过，可全自动</span> · ` +
+        `chat=${esc((bkCfg&&bkCfg.chat)||"me")}`;
+      toast("Telegram 探活通过");
+    } else {
+      $("#bkCfg").innerHTML = `<span style="color:var(--warn)">● ${esc(st.error||"探活没过")}</span>`;
+      toast("探活没过：" + (st.error||""));
+    }
+  }, 500);
+}
+
+function collectSources(){
+  const out = [];
+  if($("#bkCur").checked && state.curPath) out.push(state.curPath);
+  if($("#bkPick").checked && state.picked.size) state.picked.forEach(p=> out.push(p));
+  document.querySelectorAll("#bkDirs input:checked").forEach(el=> out.push(el.dataset.path));
+  return [...new Set(out)];
+}
+
+async function startBackup(){
+  const srcs = collectSources();
+  if(!srcs.length){ toast("先勾一个来源：当前目录 / 勾选的图 / 子文件夹"); return; }
+  const upload = $("#bkUpload").checked;
+  const r = await api().backup_start(srcs, $("#bkName").value.trim(),
+                                     Math.max(1, +$("#bkVol").value || 0), upload);
+  if(!r.ok){ toast("起不来：" + (r.error||"")); return; }
+  $("#bkStart").disabled = true; $("#bkCancel").disabled = false;
+  $("#bkLog").textContent = ""; $("#bkResult").innerHTML = "";
+  $("#bkStat").textContent = "开始…"; $("#bkFill").style.width = "0%";
+  if(r.mode === "semi") toast("配置不齐 → 半自动：打包完给你一个 .cmd，双击它上传", 4600);
+  pollBackup(false);
+}
+
+function renderBkResult(st){
+  const h = $("#bkResult"), r = st.result;
+  if(st.error){ h.innerHTML = `<div class="bad">失败：${esc(st.error)}</div>`; return; }
+  if(!r){ h.innerHTML = st.cancelled ? "<div>已取消（已产出的包留在 out/backup 里）</div>" : ""; return; }
+  const vols = (r.volumes||[]).map(v=>
+    `${esc(v.name)}（${(v.bytes/1048576).toFixed(1)} MB）`).join("、");
+  const up = r.uploaded
+    ? '<span class="ok">已上传到 Telegram</span>'
+    : `<span class="bad">未上传</span>${r.reason ? "：" + esc(r.reason) : ""}`;
+  h.innerHTML = `
+    <div>${up}</div>
+    <div>包：<code>${esc(r.bundle)}</code></div>
+    <div>${r.count} 张 · ${esc(r.bytesText||"")} · ${(r.volumes||[]).length} 卷</div>
+    <div>远端文件：${vols}</div>
+    <div>清单：<code>${esc(r.manifestPath)}</code></div>
+    ${r.cmd ? `<div>双击上传：<code>${esc(r.cmd)}</code></div>` : ""}`;
+}
+
+async function pollBackup(once){
+  clearInterval(state.bkTimer); state.bkTimer = 0;
+  const tick = async ()=>{
+    const st = await api().backup_poll();
+    $("#bkFill").style.width = Math.max(0, Math.min(100, st.percent||0)) + "%";
+    $("#bkStat").textContent = `${st.stage||""} · ${st.percent||0}%` +
+      (st.cancelled ? " · 已取消" : "");
+    if(st.log && st.log.length){
+      const box = $("#bkLog");
+      const bottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 24;
+      box.textContent = st.log.join("\n");
+      if(bottom) box.scrollTop = box.scrollHeight;
+    }
+    if(!st.running){
+      clearInterval(state.bkTimer); state.bkTimer = 0;
+      $("#bkStart").disabled = false; $("#bkCancel").disabled = true;
+      renderBkResult(st);
+      await refreshCfg();
+    }
+    return st;
+  };
+  const first = await tick();
+  if(!once && first && first.running){
+    state.bkTimer = setInterval(tick, 600);
+  }
+}
+
+/* ---------- 事件 ---------- */
+$("#btnGroups").onclick = openGroups;
+$("#btnBackup").onclick = openBackup;
+$("#bkClose").onclick = ()=> $("#backup").classList.remove("open");
+$("#bkProbe").onclick = doProbe;
+$("#bkStart").onclick = startBackup;
+$("#bkCancel").onclick = async ()=>{
+  const r = await api().backup_cancel();
+  toast(r.ok ? "已请求取消" : (r.error || "没有在跑的任务"));
+};
+$("#bkOpen").onclick = ()=> api().backup_open("");
+$("#grpClose").onclick = ()=> $("#groups").classList.remove("open");
+$("#grpWrite").onclick = writeList;
+$("#grpSelNone").onclick = ()=>{
+  picked.clear();
+  document.querySelectorAll("#grpBody .chk").forEach(c=>c.checked=false);
+  updateFoot();
+};
+$("#grpSelAll").onclick = ()=>{
+  document.querySelectorAll("#grpBody .chk").forEach(c=>{ c.checked = true; });
+  if(state.report) { picked = new Set(); state.report.groups.forEach(g=>g.drop.forEach(d=>picked.add(d))); }
+  updateFoot();
+};
+$("#btnSort").onclick = ()=>{
+  const order = ["name","time","size"];
+  const label = {name:"名称",time:"时间新→旧",size:"大小大→小"};
+  state.sort = order[(order.indexOf(state.sort)+1) % order.length];
+  $("#btnSort").textContent = label[state.sort];
+  if(state.curMonth) loadMonth(state.curMonth); else if(state.curPath) loadDir(state.curPath);
+};
+$("#btnRefresh").onclick = async ()=>{
+  state.report = null;
+  await api().purge_thumbs();
+  toast("缓存已清，正在重扫…");
+  const r = await api().boot();
+  state.root = r.root; $("#tree").innerHTML=""; $("#months").innerHTML="";
+  $("#stat").textContent = `${r.totalImages} 张 · ${r.totalSizeText}`;
+  renderTree(r.tree, $("#tree"), 0, true);
+  renderMonths(r.months);
+  loadDir(r.root);
+};
+$("#search").oninput = e=>{
+  state.filter = e.target.value.trim();
+  if(state.curMonth) loadMonth(state.curMonth); else if(state.curPath) loadDir(state.curPath);
+};
+$("#grid").addEventListener("scroll", e=>{
+  const el = e.target;
+  if(el.scrollTop + el.clientHeight >= el.scrollHeight - 600) loadMore();
+});
+document.addEventListener("keydown", e=>{
+  if(e.key === "Escape"){
+    const g = $("#groups"), bk = $("#backup");
+    if(bk.classList.contains("open")) bk.classList.remove("open");
+    else if(g.classList.contains("open")) g.classList.remove("open");
+    else { $("#preview").classList.remove("open");
+           document.querySelectorAll(".cell.active").forEach(x=>x.classList.remove("active")); }
+  }
+});
+
+window.addEventListener("pywebviewready", ()=>{ boot().catch(e=>{
+  $("#grid").innerHTML = `<div class="empty">启动失败：${esc(e.message||e)}</div>`;
+}); });
+</script>
+</body>
+</html>
