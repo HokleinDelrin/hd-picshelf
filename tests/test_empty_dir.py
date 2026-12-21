@@ -43,8 +43,8 @@ def test_api_boot_on_empty_dir(tmp_path):
     assert rep["groups"] == []
     assert rep["totalDrop"] == 0
 
-    # 空目录里也没东西可写清单 → 写 0 条也要能成功
+    # 安全默认：没勾任何一条就不写清单（空库、空选择都不落盘）
     w = api.write_delete_list([])
-    assert w["ok"] is True
-    assert w["count"] == 0
-    assert os.path.isfile(w["path"])
+    assert w["ok"] is False
+    assert "未写入清单" in w["error"]
+    assert not os.path.exists(os.path.join(str(root), "待删清单.txt"))

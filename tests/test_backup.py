@@ -144,6 +144,7 @@ def test_missing_token_falls_back_to_semi(lib, tmp_path, monkeypatch):
     assert started["mode"] == "semi"          # 用户勾了自动，但配置不齐 → 退回半自动
 
     st = _wait(runner)
+    assert st["result"]["mode"] == "semi"
     assert st["result"]["uploaded"] is False
     cmd = Path(st["result"]["cmd"])
     assert cmd.is_file() and cmd.suffix == ".cmd"
@@ -151,6 +152,40 @@ def test_missing_token_falls_back_to_semi(lib, tmp_path, monkeypatch):
     assert " tg_upload.py" in text or "tg.cmd" in text
     assert "--plain" in text and "--include" in text
     assert Path(st["result"]["bundle"]).is_dir()
+    assert _snapshot(imgs) == before
+
+
+def test_missing_cold_vault_is_local_only_without_cmd(lib, monkeypatch):
+    """找不到 cold-vault：后端返回 local，只本地打包，不生成 .cmd，并给出原因。"""
+    imgs = _fake_images(lib, n=2)
+    before = _snapshot(imgs)
+    monkeypatch.setattr(Bk, "cold_vault_dir", lambda: None)
+    monkeypatch.delenv("PICSHELF_COLD_VAULT", raising=False)
+    monkeypatch.delenv("TG_API_ID", raising=False)
+    monkeypatch.delenv("TG_API_HASH", raising=False)
+
+    cfg = Bk.detect_config()
+    assert cfg["auto"] is False and cfg["mode"] == "local"
+    assert cfg["coldVault"] == ""
+    assert any("找不到 cold-vault 目录" in r for r in cfg["reasons"])
+
+    runner = Bk.BackupRunner(str(lib))
+    started = runner.start([str(lib / "album")], name="bk-local", volume_mb=1900, upload=True)
+    assert started["mode"] == "local"
+
+    st = _wait(runner)
+    assert st["running"] is False
+    assert st["stage"] == "完成（仅本地打包）"
+    r = st["result"]
+    assert r["mode"] == "local"
+    assert r["uploaded"] is False
+    assert r["cmd"] == ""
+    assert "找不到 cold-vault 目录" in r["reason"]
+    bundle = Path(r["bundle"])
+    assert (bundle / "payload.zip").is_file()
+    assert (bundle / "manifest.json").is_file()
+    assert list(bundle.rglob("*.cmd")) == []
+    assert not (bundle / "双击上传.cmd").exists()
     assert _snapshot(imgs) == before
 
 

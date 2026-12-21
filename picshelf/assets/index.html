@@ -203,7 +203,7 @@
     </header>
     <div class="body" id="grpBody"><div class="empty">点「找重复 / 找连拍」开始分析。</div></div>
     <footer>
-      <span id="grpFoot" class="stat">本工具不会删除任何文件，只生成清单文本。</span>
+      <span id="grpFoot" class="stat">默认不勾选任何项；只把你明确勾选的项写入「待删清单.txt」，不会删除任何文件。</span>
     </footer>
   </div>
 </div>
@@ -528,11 +528,12 @@ async function openGroups(){
 
 let picked = new Set();
 function renderReport(rep){
+  // 安全默认：建议只是建议，默认一条都不勾；只有用户在本弹窗里明确勾选的才进待删清单。
   picked = new Set();
-  if(rep.totalDrop) rep.groups.forEach(g => g.drop.forEach(d => picked.add(d)));
   $("#grpStat").textContent =
     `重名 ${rep.dupes} 组 · 连拍 ${rep.bursts} 组 · 极相似 ${rep.similars} 组 · 建议删 ${rep.totalDrop} 个 · 省 ${rep.totalSavingText}`;
   const host = $("#grpBody"); host.innerHTML = "";
+  updateFoot();
   if(!rep.groups.length){ host.innerHTML = '<div class="empty">没找到重复/连拍，挺干净。</div>'; return; }
   rep.groups.forEach((g, gi)=>{
     const el = document.createElement("div"); el.className = "grp";
@@ -570,12 +571,12 @@ function renderReport(rep){
 }
 
 function updateFoot(){
-  $("#grpFoot").textContent = `已选 ${picked.size} 条待删候选 · 不会删任何文件，只写「待删清单.txt」`;
+  $("#grpFoot").textContent = `已选 ${picked.size} 条待删候选 · 只把已勾选的项写入「待删清单.txt」，不会删任何文件`;
 }
 
 async function writeList(){
   const paths = [...picked];
-  if(!paths.length){ toast("还没勾任何一条"); return; }
+  if(!paths.length){ toast("还没勾任何一条（默认全部不勾，请先勾选要删的候选）", 3200); return; }
   const r = await api().write_delete_list(paths);
   if(r.ok) toast(`已写清单：${r.path}（${r.count} 条）`, 4200);
   else toast("写清单失败：" + (r.error||""));
@@ -618,13 +619,16 @@ async function refreshCfg(){
   if(c.auto){
     $("#bkCfg").innerHTML = `<span style="color:#79d0a6">● 自动可用</span>` +
       ` · chat=${esc(c.chat)} · 分卷 ${c.volumeMB} MB`;
-  } else {
+    $("#bkHint").textContent = "配置齐全：后台打包 + 上传，可取消";
+  } else if(c.mode === "semi" || c.coldVault){
     $("#bkCfg").innerHTML = `<span style="color:var(--warn)">● 半自动</span> · ` +
       esc((c.reasons||[]).join("；"));
+    $("#bkHint").textContent = "配置不齐：打包 + 生成「双击上传.cmd」，双击它上传";
+  } else {
+    $("#bkCfg").innerHTML = `<span style="color:var(--warn)">● 仅本地打包</span> · ` +
+      esc((c.reasons||[]).join("；"));
+    $("#bkHint").textContent = "找不到 cold-vault：仅本地打包，未生成 .cmd";
   }
-  $("#bkHint").textContent = c.auto
-    ? "配置齐全：后台打包 + 上传，可取消"
-    : "配置不齐：打包 + 生成「双击上传.cmd」，双击它上传";
 }
 
 async function doProbe(){
@@ -666,6 +670,7 @@ async function startBackup(){
   $("#bkLog").textContent = ""; $("#bkResult").innerHTML = "";
   $("#bkStat").textContent = "开始…"; $("#bkFill").style.width = "0%";
   if(r.mode === "semi") toast("配置不齐 → 半自动：打包完给你一个 .cmd，双击它上传", 4600);
+  else if(r.mode === "local") toast("找不到 cold-vault → 仅本地打包，未生成 .cmd", 4600);
   pollBackup(false);
 }
 
@@ -677,7 +682,9 @@ function renderBkResult(st){
     `${esc(v.name)}（${(v.bytes/1048576).toFixed(1)} MB）`).join("、");
   const up = r.uploaded
     ? '<span class="ok">已上传到 Telegram</span>'
-    : `<span class="bad">未上传</span>${r.reason ? "：" + esc(r.reason) : ""}`;
+    : (r.mode === "local"
+        ? `<span style="color:var(--warn)">仅本地打包，未生成 .cmd</span>${r.reason ? "，原因：" + esc(r.reason) : ""}`
+        : `<span class="bad">未上传</span>${r.reason ? "：" + esc(r.reason) : ""}`);
   h.innerHTML = `
     <div>${up}</div>
     <div>包：<code>${esc(r.bundle)}</code></div>

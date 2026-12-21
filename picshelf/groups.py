@@ -7,10 +7,11 @@
 - 重名   ：不同目录 + 同名 + 字节大小相同 + 文件头指纹相同
            （画集里 0064.png 这种序号名，跨图包必然重名但内容无关，
              所以必须靠大小+指纹兜住。）
-- 极相似 ：同目录 + 像素尺寸相同 + 字节大小相同 + 指纹相同
+- 极相似 ：同目录 + 不同文件名 + 字节大小相同 + 文件头指纹相同
            （同一张图被改名复制进同一个目录）
-- 连拍   ：同目录 + mtime 相邻 + 像素尺寸相同 + 每张都带 EXIF 拍摄时间
-           （最后一条专门排除「一次解压出来的图包」：mtime 连续、尺寸常相同。）
+- 连拍   ：同目录 + mtime 相邻 + 像素尺寸相同 + 每张都带 EXIF 日期
+           （读取顶层 IFD0 并合并 Exif 子 IFD 0x8769，优先 DateTimeOriginal；
+             日期只作准入门槛，成簇间隔仍只用 mtime。专门排除「一次解压出来的图包」。）
 """
 from __future__ import annotations
 
@@ -34,6 +35,7 @@ FINGERPRINT_BYTES = 1 << 20       # 取文件前 1MB 算指纹
 # PNG/WebP/GIF 直接跳过 —— 27GB 的 PNG 逐个 getexif 太慢，而且没有拍摄时间。
 EXIF_FORMATS = frozenset({".jpg", ".jpeg", ".jfif", ".tif", ".tiff", ".heic", ".heif", ".dng"})
 
+EXIF_IFD = 0x8769                 # ExifIFDPointer：标准相机的拍摄参数在这个子 IFD 里
 EXIF_DATETIME_ORIGINAL = 36867
 EXIF_DATETIME_DIGITIZED = 36868
 EXIF_DATETIME = 306
@@ -61,8 +63,32 @@ def pixel_size(path: str) -> Optional[Tuple[int, int]]:
     return val
 
 
+def merged_exif(ex) -> Dict[int, object]:
+    """合并顶层 IFD0 与 Exif 子 IFD（0x8769）的标签；同名标签以子 IFD 为准。
+
+    兼容旧文件/测试把标签直接写在顶层的非标准布局；标准相机写在子 IFD 的
+    DateTimeOriginal、ISO、FNumber、ExposureTime、FocalLength 也能读到。
+    """
+    merged: Dict[int, object] = {}
+    try:
+        merged.update(dict(ex))
+    except Exception:
+        pass
+    try:
+        sub = ex.get_ifd(EXIF_IFD)
+    except Exception:
+        sub = {}
+    if sub:
+        merged.update(sub)
+    return merged
+
+
 def exif_time(path: str) -> str:
-    """EXIF 拍摄时间（'YYYY:MM:DD HH:MM:SS'），没有就返回空串。"""
+    """EXIF 拍摄时间（'YYYY:MM:DD HH:MM:SS'），没有就返回空串。
+
+    先读合并后的 DateTimeOriginal(36867)，其次 DateTimeDigitized(36868)，
+    最后回退顶层 DateTime(306)；只用于连拍准入门槛，不参与计时。
+    """
     k = _key(path)
     if k in _exif_cache:
         return _exif_cache[k]
@@ -72,11 +98,14 @@ def exif_time(path: str) -> str:
             with Image.open(path) as im:
                 ex = im.getexif()
                 if ex:
+                    tags = merged_exif(ex)
                     for tag in (EXIF_DATETIME_ORIGINAL, EXIF_DATETIME_DIGITIZED, EXIF_DATETIME):
-                        v = ex.get(tag)
+                        v = tags.get(tag)
                         if v:
-                            val = str(v).strip("\x00 ").strip()
-                            break
+                            text = str(v).strip("\x00 ").strip()
+                            if text:
+                                val = text
+                                break
         except Exception:
             val = ""
     _exif_cache[k] = val

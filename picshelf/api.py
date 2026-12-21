@@ -237,8 +237,13 @@ class Api:
 
     # ---------- 待删清单（唯一的写动作）----------
     def write_delete_list(self, paths: List[str], note: str = "") -> dict:
-        """把勾选的路径写成「待删清单.txt」。不删任何文件。"""
+        """把用户明确勾选的路径写成「待删清单.txt」。不删任何文件。
+
+        空选择绝不落盘：没勾任何一条时返回 ok=False，不创建也不覆盖清单。
+        """
         paths = [p for p in (paths or []) if isinstance(p, str) and p.strip()]
+        if not paths:
+            return {"ok": False, "error": "还没勾选任何一条待删项，未写入清单"}
         out = os.path.join(self.root, "待删清单.txt")
         now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         lines = [
@@ -348,15 +353,35 @@ def _sort_items(items: List[S.ImageItem], sort: str) -> List[S.ImageItem]:
     return items
 
 
+def _exif_value_text(v) -> str:
+    """把 EXIF 值转成界面文字：bytes 解码，有理数/浮点转小数，其它保持原样。"""
+    if isinstance(v, bytes):
+        v = v.decode("utf-8", "ignore")
+    if isinstance(v, tuple) and len(v) == 2:
+        try:
+            num, den = v
+            if den:
+                return "%g" % (float(num) / float(den))
+        except (TypeError, ValueError, ZeroDivisionError, OverflowError):
+            pass
+    if isinstance(v, float):
+        return "%g" % v
+    return str(v).strip("\x00 \t\r\n")
+
+
 def _read_exif(im) -> List[dict]:
+    """读看图详情的 EXIF：顶层 IFD0 + Exif 子 IFD(0x8769) 合并，子 IFD 优先。
+
+    Pillow 的 ex.get(tag) 只查顶层；标准相机的 DateTimeOriginal、ISO、FNumber、
+    ExposureTime、FocalLength 等在子 IFD，必须用 ex.get_ifd(0x8769) 才能读到。
+    旧文件把标签写在顶层时仍会回退读到（保留兼容）。
+    """
     out: List[dict] = []
     try:
-        if im.format != "JPEG":
-            # 非 JPEG 也可能有 EXIF（Pillow 支持部分格式），尽力而为
-            pass
         ex = im.getexif()
         if not ex:
             return out
+        tags = G.merged_exif(ex)
         want = [
             (EXIF_DATETIME_ORIGINAL, "拍摄时间"),
             (EXIF_DATETIME_DIGITIZED, "数字化时间"),
@@ -369,12 +394,12 @@ def _read_exif(im) -> List[dict]:
             (EXIF_FOCAL, "焦距"),
         ]
         for tag, label in want:
-            v = ex.get(tag)
+            v = tags.get(tag)
             if v in (None, "", b""):
                 continue
-            if isinstance(v, bytes):
-                v = v.decode("utf-8", "ignore").strip("\x00").strip()
-            out.append({"label": label, "value": str(v).strip()})
+            text = _exif_value_text(v)
+            if text:
+                out.append({"label": label, "value": text})
     except Exception:
         pass
     return out

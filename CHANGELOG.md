@@ -2,7 +2,28 @@
 
 图片架 PicShelf 的版本变化。版本号见 `picshelf/__init__.py` 的 `__version__`。
 
-## 2026-12-21 文档修订（不改资产）
+## v1.0.1 — 2026-12-21
+
+修复 v1.0.0 审稿暴露的三处真实行为问题；版本号 `1.0.1`。Windows x64 发布资产：`picshelf-windows-v1.0.1.zip`，34,504,266 字节，SHA-256 `a29497f516f3e71561b95f4c787a3349198c01aae2b499576c6c02ff36c30247`。本版不重建、不修改 v1.0.0 资产。
+
+### 修复
+
+- **EXIF：读取 Exif 子 IFD（0x8769）并与顶层合并**。`picshelf/api.py` 的 `_read_exif()` 与 `picshelf/groups.py` 的 `exif_time()` 以前只做 `im.getexif().get(tag)`，只读顶层 IFD0；标准相机写在 Exif 子 IFD 的 `DateTimeOriginal`（拍摄时间）、`DateTimeDigitized`（数字化时间）、`ISO`、`FNumber`（光圈）、`ExposureTime`（曝光）、`FocalLength`（焦距）读不到。现在先用 `exif.get_ifd(0x8769)` 取子 IFD，再与顶层合并（同名标签子 IFD 优先；顶层旧布局仍兼容），看图详情按实际值显示上述字段；连拍准入优先取真实 `DateTimeOriginal`，其次 `DateTimeDigitized`，最后回退顶层 `DateTime`。新增 `tests/test_exif.py`：用 Pillow 写出真实嵌套布局的 JPEG（顶层 `get(36867)` 等为 `None`、子 IFD 才有值），断言详情读到拍摄时间/数字化时间/ISO/光圈/曝光/焦距，覆盖旧顶层写法的向后兼容，并验证只有子 IFD 有 `DateTimeOriginal` 时 `exif_time()` 取到的是原始拍摄时间且能组成连拍。
+- **待删清单：安全默认，默认全部不勾**。`picshelf/assets/index.html` 的 `renderReport()` 不再把每组的 `g.drop` 全部预填进 `picked`，打开分组报告时 `picked` 为空、所有候选复选框未勾选；只有用户在分组弹窗里明确勾选的项，才进入「生成待删清单.txt」/导出。「全选建议删除」按钮仍保留，但必须由用户主动点击。缩略图网格的勾选框仍只用于「勾选加入备份」（`state.picked` → `备份 (n)`/`backup_start`），与分组弹窗的 `picked` 是两套变量，不参与待删。界面底部计数/提示同步改为「已选 N 条待删候选 · 只把已勾选的项写入…」；`Api.write_delete_list([])` 现在返回 `ok=False`（「还没勾选任何一条待删项，未写入清单」），不创建/不覆盖清单文件，前后端都保证空选择不导出。
+- **备份：缺 cold-vault 时明确为「仅本地打包」**。`backup.detect_config()` 在找不到 cold-vault 时返回 `mode="local"`（找得到但凭据/session/telethon 缺仍为 `mode="semi"`）；`BackupRunner.start()` 缺 cold-vault 时返回 `mode="local"`；后台结束状态为「完成（仅本地打包）」，结果带 `mode="local"`、`cmd=""`、`reason` 列出缺失原因（含「找不到 cold-vault 目录」），只写 `payload.zip`/`manifest.json`，不生成 `双击上传.cmd`。前端配置区显示「● 仅本地打包」和原因，开始备份时 toast「找不到 cold-vault → 仅本地打包，未生成 .cmd」，结果区显示「仅本地打包，未生成 .cmd，原因…」。找到 cold-vault 但其余缺项时仍显示半自动并生成 `.cmd`。
+- **测试**：原 32 个用例 + 新增 9 个，共 **41 passed**（新增 `tests/test_exif.py` 3 个、`tests/test_safe_defaults.py` 5 个、`tests/test_backup.py` 缺 cold-vault 本地打包 1 个；更新 `tests/test_empty_dir.py` 期望空选择不再写清单）。前端 JS 无测试框架，`test_safe_defaults.py` 对 `index.html` 做静态契约检查，真实 DOM 渲染未在浏览器/GUI 自动化实测。
+- **构建与验证**：用仓库现有 `build.ps1`（PyInstaller 6.22.3，onedir）实际重建，输出 `PicShelf\PicShelf.exe`（8,294,781 字节）+ `_internal\`，共 146 个文件；压缩为 `picshelf-windows-v1.0.1.zip`（34,504,266 字节）。解包后运行 `PicShelf.exe --version`（非 GUI）输出 `图片架 1.0.1`（exit 0）；包内 `_internal\picshelf\assets\index.html` 与更新后源码字节一致，包内 `picshelf` 字节码含 `merged_exif`/`get_ifd`、空选择守卫与 `local` 模式/「完成（仅本地打包）」常量。
+
+### v1.0.1 已知限制
+
+- WebView2 Runtime 仍是系统前提：包内不含也不会安装 Evergreen Runtime，缺失时 pywebview 可能回退到旧的 MSHTML 引擎，界面可能显示异常或无法操作（未在未安装 Runtime 的干净机实测）。
+- 连拍阈值（`1.0 s` / 至少 `3` 张）仍未用真实相机/手机连拍校准；成簇间隔仍只用 `mtime`，EXIF 日期只作准入门槛、值不参与计时；连拍只对 `.jpg/.jpeg/.jfif/.tif/.tiff/.heic/.heif/.dng` 尝试读取 EXIF，PNG/WebP/GIF 等不参与。
+- 「按年月」视图与「时间」排序仍按文件 `mtime`，不是 EXIF 拍摄时间；EXIF 时间现已正确读取并用于看图详情与连拍准入，但未用于归月/排序。
+- 分组仍是保守粗筛（重名/极相似靠字节大小 + 文件前 1 MB 的 SHA-1 指纹，非感知哈希）；每档最多 500 组建议。
+- 备份自动上传仍依赖外部 cold-vault 项目（本仓库不含上传脚本、telethon、session、凭据）；仅本地打包时不会生成 `.cmd`。
+- 其他界面边界同 v1.0.0：按年月侧栏最多列出最近 36 个月；文件夹视图超过 500 张时按文件名筛选只过滤已加载项；按年月视图里「名称」排序实际按时间；HEIC/HEIF/DNG 等缩略图/预览取决于 Pillow 能否解码。
+
+## 2026-12-21 文档修订（不改资产，针对 v1.0.0）
 
 本次只修订文档：程序源码、测试、版本号（仍为 `1.0.0`）和 v1.0.0 发布资产都没有改动。`picshelf-windows-v1.0.0.zip` 仍是 2026-11-28 发布的原包，大小 34,664,574 字节，SHA-256 为 `sha256:c74f7e5daa3552b3816600bb6acfa58c4cb3fc721c9418baa0bb1e9300b5fb2d`。
 

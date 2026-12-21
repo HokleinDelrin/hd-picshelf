@@ -316,6 +316,9 @@ def detect_config(cv: Optional[Path] = None) -> Dict:
     except ValueError:
         pass
     auto = not reasons
+    # auto=配置齐全可自动；semi=找得到 cold-vault 但其余条件有缺（可生成 .cmd）；
+    # local=根本找不到 cold-vault，后端只会本地打包、不会生成 .cmd。
+    mode = "auto" if auto else ("semi" if cv else "local")
     return {
         "ok": True,
         "coldVault": str(cv) if cv else "",
@@ -325,7 +328,7 @@ def detect_config(cv: Optional[Path] = None) -> Dict:
         "chat": (os.environ.get("PICSHELF_TG_CHAT") or "me").strip() or "me",
         "volumeMB": vol,
         "auto": auto,
-        "mode": "auto" if auto else "semi",
+        "mode": mode,
         "reasons": reasons,
         "outDir": "",
     }
@@ -491,17 +494,23 @@ class BackupRunner:
             self._state.update({"running": True, "stage": "开始", "started": time.time(),
                                 "mode": "auto" if upload else "pack-only"})
         cfg = detect_config()
+        has_cv = bool(cfg.get("coldVault"))
         if upload and not cfg["auto"]:
-            # 配置不齐就别假装能自动：直接退成半自动（打包 + 生成 .cmd）
+            # 配置不齐就别假装能自动：打包不上传；有 cold-vault 才能给 .cmd
             upload = False
+        if upload:
+            mode = "auto"
+        elif was_upload:
+            mode = "semi" if has_cv else "local"
+        else:
+            mode = "pack-only"
         with self._lock:
-            self._state["mode"] = "auto" if upload else ("semi" if was_upload else "pack-only")
+            self._state["mode"] = mode
         t = threading.Thread(target=self._work, name="picshelf-backup", daemon=True,
                              args=(sources, name, volume_mb, upload, cfg))
         self._thread = t
         t.start()
-        return {"ok": True, "state": "running",
-                "mode": "auto" if upload else ("semi" if was_upload else "pack-only")}
+        return {"ok": True, "state": "running", "mode": mode}
 
     # ---- 内部 ----
     def _log(self, msg: str) -> None:
@@ -525,9 +534,14 @@ class BackupRunner:
                 cmd_path = str(write_cmd_file(cv, res["bundle"], cfg["chat"]))
                 self._log("现成命令：%s（配置不齐时双击它上传）" % cmd_path)
             if not upload:
-                self._set(running=False, stage="完成（半自动）", percent=100,
-                          result={**res, "uploaded": False, "cmd": cmd_path,
-                                  "reason": "；".join(cfg["reasons"]) or "只打包"},
+                has_cv = bool(cv)
+                reason = "；".join(cfg["reasons"]) or "只打包"
+                self._set(running=False,
+                          stage="完成（半自动）" if has_cv else "完成（仅本地打包）",
+                          percent=100,
+                          result={**res, "mode": "semi" if has_cv else "local",
+                                  "uploaded": False, "cmd": cmd_path,
+                                  "reason": reason},
                           error="")
                 return
             if not cv:
@@ -549,14 +563,14 @@ class BackupRunner:
             rc = run_upload(argv, on_line, cancel=self._cancel.is_set)
             if rc == 130 or self._cancel.is_set():
                 self._set(running=False, stage="已取消", cancelled=True,
-                          result={**res, "uploaded": False, "cmd": cmd_path},
+                          result={**res, "mode": "auto", "uploaded": False, "cmd": cmd_path},
                           error="")
                 return
             if rc != 0:
                 raise BackupError("上传失败（exit %d），本地包与 .cmd 都还在：%s"
                                   % (rc, cmd_path))
             self._set(running=False, stage="完成", percent=100,
-                      result={**res, "uploaded": True, "cmd": cmd_path}, error="")
+                      result={**res, "mode": "auto", "uploaded": True, "cmd": cmd_path}, error="")
         except BackupError as exc:
             cancelled = self._cancel.is_set()
             self._set(running=False, stage="已取消" if cancelled else "失败",
