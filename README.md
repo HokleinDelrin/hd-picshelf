@@ -1,29 +1,35 @@
 # 图片架 PicShelf
 
-打开就能按文件夹/时间看图，能圈出该删的那几张。**不做图库管理**（不导入、不打标签、不评分、不联网）。
+打开就能按文件夹/时间看图，能圈出该删的那几张。**不做图库管理**（不导入、不打标签、不评分；看图不联网，可选备份上传见下）。
 
 ## 这是什么
 
 给「硬盘里堆了几千张图、想筛掉重复的」人用的**看图台**：左边目录树 + 右边缩略图网格，也能按年月横着看整库；
-觉得重复的勾上，程序给你写一份 `待删清单.txt`。
+打开「找重复 / 找连拍」，程序把建议删除的重复/连拍项列出来并默认勾上；你核对、取消不想删的之后，它给你写一份 `待删清单.txt`。
 
-- Windows 上是个**双击即用**的窗口程序（Python + pywebview 装进 WebView2 原生窗口，不是「起个本地服务再拉浏览器」那套），不用装 Python、不用装依赖。
-- **一行删除代码都没有**：没有删除、没有移动、没有改名，连回收站都不碰。它只负责**告诉你哪几张重复**，删不删、怎么删由你自己动手。
-  整程序唯一的写操作，是往图片库根目录写一个 `待删清单.txt`。
-- 不联网、不上传、不打标签、不做导入。你的图只在本地被读。
+- Windows 上是个**双击即用**的窗口程序（Python + pywebview 装进 WebView2 原生窗口，不是「起个本地服务再拉浏览器」那套），不用装 Python、不用装 Python 依赖；系统需已装 Microsoft Edge WebView2 Runtime（见「下载」）。
+- **对图片一行删除代码都没有**：没有删除、没有移动、没有改名，连回收站都不碰。它只负责**告诉你哪几张重复**，删不删、怎么删由你自己动手。
+- **它会写什么**：核心看图/分组对图片库只往根目录写一个 `待删清单.txt`；启动和看图时还会在本地缓存目录写缩略图缓存（默认 `%LOCALAPPDATA%\PicShelf\thumbs`，可用 `PIC_SHELF_CACHE` 指定；不可写时回退到程序旁的 `thumbs` 或临时目录。启动时就会探测该目录，看图时写入 jpg，点「重扫」会清掉这份缓存）。只有你主动点「备份」时，才写 `<根目录>\out\backup\<包名>\` 下的 `payload.zip`（超过单卷上限时切成 `payload.zip.001…` 分卷）、`manifest.json`，找得到外部 cold-vault 时还会生成 `双击上传.cmd`。原图始终只读。
+- 核心看图/分组不联网、不上传、不打标签、不做导入，你的图只在本地被读。只有你主动用备份的自动上传、且本机已配置外部的 cold-vault 上传脚本与凭据时，才会联网把备份包传到你的 Telegram。
 
 ## 下载
 
 [![最新版](https://img.shields.io/github/v/release/HokleinDelrin/hd-picshelf?label=%E6%9C%80%E6%96%B0%E7%89%88&color=2ea44f)](https://github.com/HokleinDelrin/hd-picshelf/releases/latest)
 [![下载量](https://img.shields.io/github/downloads/HokleinDelrin/hd-picshelf/total?label=%E4%B8%8B%E8%BD%BD&color=1f6feb)](https://github.com/HokleinDelrin/hd-picshelf/releases)
 
-**Windows 解压即用**（不用装 Python、不用装依赖）：
+**Windows 解压即用**（不用装 Python、不用装 Python 依赖；系统需已装 WebView2 Runtime，见下）：
 
 | 下载 | 大小 | 内容 |
 |---|---|---|
-| [picshelf-windows-v1.0.0.zip](https://github.com/HokleinDelrin/hd-picshelf/releases/download/v1.0.0/picshelf-windows-v1.0.0.zip) | 33.1 MB | 解压得到一个 `PicShelf\` 文件夹，里面有 `PicShelf.exe`（7.9 MB）和 `_internal\` |
+| [picshelf-windows-v1.0.0.zip](https://github.com/HokleinDelrin/hd-picshelf/releases/download/v1.0.0/picshelf-windows-v1.0.0.zip) | 33.1 MB（34,664,574 字节） | 解压得到一个 `PicShelf\` 文件夹，里面有 `PicShelf.exe`（7.9 MB）和 `_internal\` |
 
-其他版本见 [Releases](https://github.com/HokleinDelrin/hd-picshelf/releases)。
+其他版本见 [Releases](https://github.com/HokleinDelrin/hd-picshelf/releases)；变更记录见 [CHANGELOG.md](CHANGELOG.md)。
+
+### 系统要求
+
+- **Windows 10/11 x64**。发布包是 x64 的 onedir 程序，自带 Python 3.11 和所需的 Python 依赖，不用另装 Python、Pillow 等。
+- **需要系统已安装 Microsoft Edge WebView2 Runtime（Evergreen）**。界面跑在 WebView2 原生窗口里；发布包只带 WebView2 的加载器与托管封装（`WebView2Loader.dll`、`Microsoft.Web.WebView2.*.dll`），**不含也不安装** Evergreen Runtime。Windows 11 和多数保持更新的 Windows 10 已自带；如果缺失，本包不包含也不会安装它，请从微软官方下载页安装：[Microsoft Edge WebView2 下载页](https://developer.microsoft.com/microsoft-edge/webview2/)。
+- 缺少 WebView2 Runtime 时，pywebview 可能回退到旧的 MSHTML 引擎，界面可能显示异常或无法操作（具体表现未在未安装 Runtime 的干净机器上实测）；遇到这种情况请先安装 WebView2 Runtime。
 
 > **别只把 exe 拖出来用**：这是 onedir 打包，`_internal\` 是运行库，缺了打不开。要挪位置就整个文件夹一起挪。
 > 杀软对 PyInstaller 程序偶尔误报，把整个文件夹加白名单即可（源码全在这，可自己打包复现）。
@@ -33,9 +39,8 @@
 1. 解压，双击 **`PicShelf.exe`**。默认打开系统「图片」文件夹；要指向别的库：命令行 `PicShelf.exe --root "D:\Pictures"`，
    或设环境变量 `PIC_SHELF_ROOT`。
 2. 左栏是**文件夹树**（每层带图片数），右边是**缩略图网格**；点「按年月」里的某个月，就跨目录看那个月的全部图。
-   点图看大图 + EXIF（拍摄时间 / 机型 / ISO / 光圈 / 曝光 / 焦距）。
-3. 点顶栏「**找重复 / 找连拍**」→ 三档只读建议（重名 / 极相似 / 连拍）→ 勾你想删的 → **生成 `待删清单.txt`**，
-   写在当前打开的库的根目录。清单只是清单，程序不替你删任何东西。
+   点图看大图 + EXIF 详情（当前只读顶层标签：真实相机样张上通常只能看到相机厂商 / 机型 / 文件内时间；拍摄时间 / ISO / 光圈 / 曝光 / 焦距等标准相机写在 Exif 子 IFD 里的字段本版读不到，见「已知限制」）。
+3. 点顶栏「**找重复 / 找连拍**」→ 看三档只读建议（重名 / 极相似 / 连拍）。打开后程序已把**每组建议删除的项默认勾上**（每组保留一张，保留项没有勾选框）；请逐项核对，取消你不想删的（全不勾则不会写清单），再点「**生成 `待删清单.txt`**」，写在当前打开的库的根目录。清单只是清单，程序不替你删任何东西。
 
 ## 截图或界面说明
 
@@ -44,7 +49,7 @@
 - **顶栏**：左边「图片架 18 张 · 224 KB」是本库总数；右边依次是文件名筛选框、排序（名称 / 时间 / 大小）、
   `找重复 / 找连拍`、`备份`、`重扫`。
 - **左栏**：`文件夹` = 目录树（每层带图片数）；`按年月` = 跨目录的月份列表。
-- **中间**：缩略图网格，每张左上角一个勾选框，勾完再去点分组/清单按钮。
+- **中间**：缩略图网格。每张左上角的勾选框是「勾选加入备份」（顶栏按钮会变成 `备份 (n)`），只用于挑选备份来源，**不影响**分组建议 / 待删清单；要挑待删候选，请在「找重复 / 找连拍」弹窗里核对预勾项，再点「生成待删清单.txt」。
 - 图里的示例图是临时生成的色块，不是任何人的真实图库。
 
 ## 为什么做这个
@@ -60,10 +65,10 @@
 
 - 首屏：左边目录树（带每层图片数）+ 右边缩略图网格；根目录只有子文件夹时自动进入图片最多的那个
 - 「按年月」第二栏：点某个月直接看那个月的全部图（跨目录）
-- 点图看大图 + EXIF 拍摄时间/机型/ISO/光圈/曝光/焦距
+- 点图看大图 + EXIF 详情（只读顶层标签：真实相机样张上通常只显示相机厂商 / 机型 / 文件内时间；Exif 子 IFD 里的拍摄时间 / ISO / 光圈 / 曝光 / 焦距本版读不到）
 - 排序（名称 / 时间新→旧 / 大小大→小）、按文件名即时筛选、滚到底自动续拉（501 张以上）
-- 「找重复 / 找连拍」：三档只读建议 —— 重名、极相似、连拍；勾选后**只生成** `待删清单.txt`
-- **没有任何删除 / 移动 / 改名功能**，一行都没有
+- 「找重复 / 找连拍」：三档只读建议 —— 重名、极相似、连拍；打开后默认预勾全部建议删除项（每组保留一张，保留项没有勾选框），核对并取消不想删的之后**只生成** `待删清单.txt`
+- **对你的原图没有任何删除 / 移动 / 改名功能**，一行都没有
 
 ## 从源码跑（开发态）
 
@@ -85,7 +90,7 @@ pwsh -File build.ps1 -Dest "D:\Apps\PicShelf"
 | 全库分组 | 3.2 s |
 | 重名 | 38 组（跨目录同名 + 同大小 + 同 sha1） |
 | 极相似 | 66 组（同目录同内容不同名） |
-| 连拍 | 13 组（有 EXIF 拍摄时间 + 时间相邻 + 同尺寸） |
+| 连拍 | 13 组（顶层 EXIF 日期字段非空 + mtime 相邻 + 同尺寸） |
 | 建议删合计 | 138 个 / 451 MB |
 
 ## 目录
@@ -95,7 +100,7 @@ main.py               入口（--root / --debug / --version），窗口标题「
 picshelf/scan.py      目录扫描：只读文件名/大小/时间，剪掉无图分支
 picshelf/thumbs.py    缩略图 + 预览，Pillow 生成、磁盘缓存（键含 mtime/size）
 picshelf/groups.py    三种粗分组 + 文件头 sha1 指纹
-picshelf/api.py       pywebview js_api 层；写动作只有 write_delete_list() 和备份
+picshelf/api.py       pywebview js_api 层；写动作只有 write_delete_list()、缩略图缓存和备份
 picshelf/backup.py    备份：zip + manifest.json（逐张 sha256）+ 分卷 + 调 cold-vault 上传
 picshelf/assets/      index.html（全部界面，无外部依赖）
 tests/                32 个用例（其中备份 10 项）
@@ -107,13 +112,14 @@ e2e_backup.py         真开窗口自检备份面板（配置/来源/勾选角�
 
 ## 备份到 Telegram（可选，复用外部上传脚本）
 
-> 这节是**可选功能**：本仓库不含上传脚本本身（上传走作者本机另一个项目的 `scripts/tg_upload.py`）。
-> 你手上没有它也没关系——程序会退化成「打包到 `out\backup\<包名>\` + 生成 `双击上传.cmd`」的半自动模式，
-> 自己拿 Telegram 客户端把包传上去同样成立。打包、清单、分卷这些都不依赖网络。
+> 这节是**可选功能**：本仓库不含上传脚本本身（上传走作者本机另一个项目 cold-vault 的 `scripts/tg_upload.py`）。
+> 你手上没有它也没关系——打包、清单、分卷都不依赖网络，也不依赖外部脚本，包会落在 `out\backup\<包名>\`，自己拿 Telegram 客户端把包传上去同样成立。
+> 注意：找不到外部 cold-vault 时只打包，**不会**生成 `双击上传.cmd`；找得到它但凭据、session 或 telethon 不齐时，才退化成「打包 + 生成 `双击上传.cmd`」的半自动模式。
+> 当前版本界面在找不到 cold-vault 时仍可能先显示「● 半自动」并提示会给 `.cmd`，与实际结果不符：最终以 `out\backup\<包名>\` 里没有 `.cmd`、结果里的缺项原因（会写「找不到 cold-vault 目录」）为准；见「已知限制」。
 
 工具栏「备份」→ 勾来源（当前目录 / 网格里勾的图 / 子文件夹）→「开始备份」。
 
-- **只复制/打包**：不删、不移、不用压缩包替换原图；写入位置只有 `<根目录>\out\backup\<包名>\`。
+- **只复制/打包**：不删、不移、不用压缩包替换原图；备份功能写入的位置只有 `<根目录>\out\backup\<包名>\`（自动上传时联网发送、以及 session/`telegram.json` 记账，都由外部 cold-vault 脚本负责，见「凭据」）。
 - **「待删清单.txt」与备份互不触发**：备份不改清单，写清单不动包
   （`test_delete_list_and_backup_do_not_touch_each_other`）。
 - 包内容：`payload.zip`（ZIP_STORED —— 图片本来压不动，别拿 27 GB 去换 2%）
@@ -122,12 +128,13 @@ e2e_backup.py         真开窗口自检备份面板（配置/来源/勾选角�
 - 上传**复用 cold-vault**：`scripts/tg_upload.py up --bundle <包> --chat me --plain --include payload.zip*`
   —— 代理、session、限流重试、`telegram.json` 记账全走它，本项目没有第二套上传代码。
 
-### 两种模式
+### 三种结果
 
 | 模式 | 触发条件 | 行为 |
 |---|---|---|
-| **自动** | `TG_API_ID`/`TG_API_HASH` 在 + `cold-vault/state/tg.session` 在 + 跑得动 telethon | 后台打包 → 分卷 → 上传；进度条 + 取消；结果回显卷名与 message_id |
-| **半自动** | 上面任一条缺（界面写明缺哪条） | 打包到 `out\backup\<包名>\` 并生成 `双击上传.cmd`，双击它上传 |
+| **自动** | 找得到 cold-vault，且凭据（`TG_API_ID`/`TG_API_HASH` 或 `state/telegram.json`）、`cold-vault/state/tg.session`、可用的 telethon 都齐（界面显示「自动可用」），并勾选「打包后自动上传」 | 后台打包 → 分卷 → 上传；进度条 + 取消；结果回显卷名与 message_id |
+| **半自动** | 找得到 cold-vault，但凭据 / session / telethon 有缺（界面列出缺项），或手动取消自动上传 | 打包到 `out\backup\<包名>\` 并生成 `双击上传.cmd`，双击它上传（不自动上传） |
+| **仅本地打包** | 找不到 cold-vault（`cold_vault_dir()` 为空） | 只打包到 `out\backup\<包名>\`，**不生成** `双击上传.cmd`；需要的话自己用 Telegram 客户端把包传上去 |
 
 「探活」按钮会真跑一次 `tg_upload.py probe`（握手 + session 是否已登录），过了才敢写「自动可用」。
 
@@ -142,7 +149,7 @@ e2e_backup.py         真开窗口自检备份面板（配置/来源/勾选角�
 ### 凭据
 
 只从 cold-vault 既有配置读（`TG_API_ID`/`TG_API_HASH` 环境变量或 `state/telegram.json`），
-**不写进代码、不进日志、不进清单**。
+**不写进代码、不进日志、不进清单**。这些凭据只在本机交给外部上传脚本使用，本仓库不含任何凭据或上传脚本；不用自动上传就不需要配置。
 
 ### 实测（2026-11-19）
 
@@ -156,7 +163,16 @@ e2e_backup.py         真开窗口自检备份面板（配置/来源/勾选角�
 python -m pytest tests -q
 ```
 
-## 待办
+## 已知限制
 
-- [ ] 连拍阈值（1.0 s / 至少 3 张）对真实相机连拍是否合适，等有手机照片进库后再校
-- [ ] 年月视图目前按 mtime；相机照片应优先用 EXIF 拍摄时间（`groups.exif_time` 已有）
+- **WebView2 Runtime 是系统前提**：界面需要系统已安装 Microsoft Edge WebView2 Runtime（Evergreen）。发布包不含也不安装 Runtime；Windows 11 和多数保持更新的 Windows 10 已自带，缺失时请按「下载 → 系统要求」从微软官方页面安装。缺少 Runtime 时 pywebview 可能回退到旧的 MSHTML 引擎，界面可能显示异常或无法操作（未在未安装 Runtime 的干净机器上实测具体表现）。
+- **EXIF 详情与连拍准入只读顶层标签，不读 Exif 子 IFD**：`api._read_exif()` 与 `groups.exif_time()` 都只做 `im.getexif().get(tag)`。真实相机通常把拍摄时间（`DateTimeOriginal`）、ISO、光圈、曝光、焦距写在 Exif 子 IFD，本版读不到这些字段；看图详情在真实相机样张上通常只显示顶层已有的相机厂商 / 机型 / 文件内时间（只有写在顶层的标签才可能显示，顶层没有的字段不显示）。
+- **连拍阈值还没用真实相机/手机连拍校准**：当前判据是同目录、每张顶层 EXIF 日期字段非空、像素尺寸相同、`mtime` 相邻间隔 ≤ 1.0 s 且至少 3 张（`picshelf/groups.py`：`BURST_GAP_SEC = 1.0`、`BURST_MIN_COUNT = 3`）。注意：实际成簇间隔只用 `mtime`，顶层日期字段只当准入门槛、取到的值不参与计时；只查顶层 IFD（`DateTimeOriginal` 等若只在 Exif 子 IFD 里就读不到，真实样张上通常只读到顶层「文件内时间」`DateTime`），顶层没有日期字段的文件不会进入连拍候选。对真实相机连拍是否合适，等有手机照片进库后再校。
+- **年月视图和「时间」排序按 mtime，不是 EXIF 拍摄时间**：`scan.month_histogram`、`Api.list_month` 和按时间排序都用文件修改时间；EXIF 日期字段目前只在连拍里当非空门槛（实际计时仍用 `mtime`），看图详情也只读顶层字段。相机照片的 mtime 若被拷贝或解压改写，会被归到错误的年月；后续应改为读取 EXIF 拍摄时间并用于归月/排序。
+- **分组是保守的粗筛，不是识图**：只有重名 / 极相似 / 连拍三档，宁可少给。「重名」要求不同目录同名 + 字节大小相同 + 文件前 1 MB 的 SHA-1 指纹相同；「极相似」是同目录下不同文件名 + 字节大小相同 + 同样的文件头指纹相同，抓的是改名副本这一类，不做感知哈希，重新压缩或缩放过的相似图认不出；「连拍」只对 `.jpg/.jpeg/.jfif/.tif/.tiff/.heic/.heif/.dng` 这 8 种扩展名尝试读顶层 EXIF，PNG/WebP/GIF 等不参与。每档最多返回 500 组建议。
+- **备份的自动上传依赖外部项目，且前端提示可能与实际不符**：本仓库不含上传脚本、telethon、session 或凭据；找不到外部 cold-vault 时只本地打包，不会生成 `双击上传.cmd`。但当前版本界面在找不到 cold-vault 时仍可能先显示「● 半自动」并提示会给 `.cmd`，与实际落盘结果不符；以 `out\backup\<包名>\` 里没有 `.cmd`、结果里的缺项原因（会写「找不到 cold-vault 目录」）为准。详见「备份到 Telegram」。
+- **其他界面边界**：「按年月」侧栏最多列出最近 36 个月（`api.py` 的 `months[:36]`），更早的月份请走文件夹树；文件夹视图超过 500 张时，按文件名筛选只过滤已加载的项，滚动续拉的新页不再按筛选词过滤；「按年月」视图里「名称」排序会按时间排（`index.html` 的 `loadMonth`）。HEIC/HEIF/DNG 等格式的缩略图/预览取决于 Pillow 能否解码，解不开时显示占位或无法预览。
+
+## 反馈
+
+遇到问题、发现误判或有建议，请到 GitHub Issues 反馈：<https://github.com/HokleinDelrin/hd-picshelf/issues>。
